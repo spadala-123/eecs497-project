@@ -1,0 +1,19 @@
+# - Defines the Flutter project's name, description, version, and Dart SDK constraint.
+# - Declares Flutter, flutter_map, and latlong2 as application dependencies.
+# - Includes Flutter's testing tools and enables Material Design icons.
+name: campus_access
+description: Simple Team 17 accessibility wireframe prototype.
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_map: ^8.2.0
+  latlong2: ^0.9.1
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
