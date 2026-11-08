@@ -1,0 +1,5 @@
+# MapTiler local API configuration
+/maptiler.local.json
+
+# macOS files
+.DS_Store

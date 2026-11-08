@@ -5,6 +5,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../store.dart';
 
+/// Interactive campus map using MapTiler Streets.
+///
+/// Supports:
+/// - Viewing campus accessibility barriers
+/// - Tapping markers to open barrier details
+/// - Selecting a location for a new report
+/// - Displaying a specific barrier location
 class CampusMap extends StatelessWidget {
   const CampusMap({
     super.key,
@@ -19,36 +26,37 @@ class CampusMap extends StatelessWidget {
   final ValueChanged<LatLng>? onPick;
   final LatLng? picked;
 
+  // University of Michigan brand colors
   static const michiganBlue = Color(0xFF00274C);
   static const michiganMaize = Color(0xFFFFCB05);
 
-  // Read the CARTO key from the run configuration.
-  // Never hardcode the key in this shared source file.
-  static const cartoKey = String.fromEnvironment(
-    'CARTO_BASEMAP_KEY',
-  );
+  // Default map center: University of Michigan Central Campus
+  static const campusCenter = LatLng(42.2771, -83.7382);
+
+  // MapTiler key supplied through --dart-define-from-file.
   static const mapTilerKey = String.fromEnvironment(
     'MAPTILER_KEY',
   );
 
-  static const osmTileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  // MapTiler Streets raster tiles
+  static const mapTilerUrl = 'https://api.maptiler.com/maps/streets-v4/256/'
+      '{z}/{x}/{y}.png';
 
-  static const cartoTileUrl = 'https://basemaps.cartocdn.com/'
-      'rastertiles/light_all/{z}/{x}/{y}.png';
-
-  bool get useCarto => cartoKey.isNotEmpty;
-
+  /// Select the icon associated with each barrier category.
   IconData _barrierIcon(String category) {
     switch (category) {
       case 'Construction':
         return Icons.construction_rounded;
+
       case 'Sidewalks':
         return Icons.directions_walk_rounded;
+
       default:
         return Icons.accessible_rounded;
     }
   }
 
+  /// Build a Michigan-themed, tappable barrier marker.
   Widget _buildBarrierMarker(Barrier barrier) {
     final isConstruction = barrier.category == 'Construction';
 
@@ -74,7 +82,6 @@ class CampusMap extends StatelessWidget {
             size: 24,
           ),
           color: foregroundColor,
-          iconSize: 24,
           constraints: const BoxConstraints(
             minWidth: 48,
             minHeight: 48,
@@ -84,6 +91,7 @@ class CampusMap extends StatelessWidget {
     );
   }
 
+  /// Pin used when selecting or displaying a location.
   Widget _buildPickedMarker() {
     return const Icon(
       Icons.location_on_rounded,
@@ -99,6 +107,8 @@ class CampusMap extends StatelessWidget {
     );
   }
 
+  /// MapTiler and OpenStreetMap attribution.
+  /// Required because MapTiler uses OpenStreetMap map data.
   Widget _buildAttribution() {
     return Positioned(
       bottom: 4,
@@ -131,22 +141,21 @@ class CampusMap extends StatelessWidget {
                 ),
               ),
             ),
-            if (useCarto)
-              InkWell(
-                onTap: () => launchUrl(
-                  Uri.parse(
-                    'https://carto.com/attribution/',
-                  ),
-                ),
-                child: const Text(
-                  '© CARTO',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: michiganBlue,
-                    decoration: TextDecoration.underline,
-                  ),
+            InkWell(
+              onTap: () => launchUrl(
+                Uri.parse(
+                  'https://www.maptiler.com/copyright/',
                 ),
               ),
+              child: const Text(
+                '© MapTiler',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: michiganBlue,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -159,20 +168,18 @@ class CampusMap extends StatelessWidget {
       children: [
         FlutterMap(
           options: MapOptions(
-            initialCenter: const LatLng(
-              42.2771,
-              -83.7382,
-            ),
-            initialZoom: 17,
+            initialCenter: picked ?? campusCenter,
+            initialZoom: picked != null ? 18 : 17,
             onTap: (_, point) => onPick?.call(point),
           ),
           children: [
+            // MapTiler is the only tile provider.
             TileLayer(
-              urlTemplate: mapTilerKey.isNotEmpty
-                  ? 'https://api.maptiler.com/maps/streets-v4/256/{z}/{x}/{y}.png?key=$mapTilerKey'
-                  : osmTileUrl,
+              urlTemplate: '$mapTilerUrl?key=$mapTilerKey',
               userAgentPackageName: 'edu.team17.campus_access',
             ),
+
+            // Barrier markers and selected location pin.
             MarkerLayer(
               markers: [
                 for (final barrier in barriers)
@@ -193,6 +200,8 @@ class CampusMap extends StatelessWidget {
             ),
           ],
         ),
+
+        // Required attribution links.
         _buildAttribution(),
       ],
     );
