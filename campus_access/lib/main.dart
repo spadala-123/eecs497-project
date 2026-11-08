@@ -20,17 +20,85 @@ class CampusAccessApp extends StatelessWidget {
       title: 'Campus Access',
       theme: ThemeData(
         useMaterial3: true,
+
+        // University of Michigan color palette
         colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.grey,
-          primary: const Color(0xff505050),
+          seedColor: const Color(0xFF00274C),
+          primary: const Color(0xFF00274C),
+          onPrimary: Colors.white,
+          secondary: const Color(0xFFFFCB05),
+          onSecondary: const Color(0xFF00274C),
+          surface: Colors.white,
+          onSurface: const Color(0xFF172B4D),
         ),
-        scaffoldBackgroundColor: const Color(0xfff5f5f7),
-        inputDecorationTheme: const InputDecorationTheme(
+
+        scaffoldBackgroundColor: const Color(0xFFF7F9FC),
+
+        // Text field styling
+        inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: Colors.white,
-          border: OutlineInputBorder(),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 16,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(
+              color: Color(0xFFE1E6EC),
+            ),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(
+              color: Color(0xFFE1E6EC),
+            ),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(
+              color: Color(0xFF00274C),
+              width: 2,
+            ),
+          ),
+        ),
+
+        // Elevated button styling
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF00274C),
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(
+              horizontal: 24,
+              vertical: 16,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            elevation: 0,
+          ),
+        ),
+
+        // Navigation bar styling
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: Colors.white,
+          indicatorColor: const Color(0xFFFFCB05),
+          elevation: 0,
+        ),
+
+        // Card styling
+        cardTheme: CardThemeData(
+          color: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(
+              color: Color(0xFFE1E6EC),
+            ),
+          ),
         ),
       ),
+
       home: const AppShell(),
     );
   }
