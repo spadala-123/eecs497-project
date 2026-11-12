@@ -10,6 +10,5 @@ class AboutContent extends StatelessWidget {
     Text('About Us', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)), SizedBox(height: 16),
     Text('Campus Access helps the University of Michigan community report temporary accessibility barriers and learn about obstacles before encountering them.'), SizedBox(height: 16),
     Text('Created by Team 17: Annice, Erica, Saanvi, and Serenity for EECS 497 – User-Centered Software Engineering.'), SizedBox(height: 16),
-    Text('Class prototype. Reports are fictional examples and session-only submissions. This app does not provide accessible routing or verified live conditions.'),
   ]);
 }
