@@ -5,12 +5,6 @@ import 'package:latlong2/latlong.dart';
 
 import '../store.dart';
 
-/// Displays the University of Michigan campus map.
-///
-/// Uses OpenStreetMap instead of MapTiler.
-/// No MapTiler API key is required.
-///
-/// Shows accessibility barriers as interactive markers.
 class CampusMap extends StatelessWidget {
   const CampusMap({
     super.key,
@@ -27,9 +21,31 @@ class CampusMap extends StatelessWidget {
     -83.7382,
   );
 
-  // =========================================
-  // BUILD MAP
-  // =========================================
+  // Choose an icon for each barrier category.
+  IconData getBarrierIcon(String category) {
+    switch (category.toLowerCase()) {
+      case 'construction':
+        return Icons.construction;
+
+      case 'sidewalks':
+        return Icons.directions_walk;
+
+      case 'ramps':
+        return Icons.accessible;
+
+      case 'building entrances':
+        return Icons.door_front_door;
+
+      case 'elevators':
+        return Icons.elevator;
+
+      case 'other':
+        return Icons.warning_amber_rounded;
+
+      default:
+        return Icons.report_problem_outlined;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,22 +56,15 @@ class CampusMap extends StatelessWidget {
         minZoom: 11,
         maxZoom: 19,
       ),
-
       children: [
-        // =====================================
-        // OPENSTREETMAP BACKGROUND
-        // =====================================
-
+        // OpenStreetMap background.
         TileLayer(
           urlTemplate:
               'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'edu.umich.campus_access',
         ),
 
-        // =====================================
-        // ACCESSIBILITY BARRIER MARKERS
-        // =====================================
-
+        // Category-specific barrier markers.
         MarkerLayer(
           markers: barriers.map((barrier) {
             return Marker(
@@ -63,12 +72,8 @@ class CampusMap extends StatelessWidget {
               width: 52,
               height: 52,
               alignment: Alignment.center,
-
               child: GestureDetector(
-                onTap: () {
-                  onBarrier(barrier);
-                },
-
+                onTap: () => onBarrier(barrier),
                 child: Container(
                   decoration: BoxDecoration(
                     color: barrier.resolved
@@ -87,12 +92,9 @@ class CampusMap extends StatelessWidget {
                       ),
                     ],
                   ),
-
                   child: Center(
                     child: Icon(
-                      barrier.resolved
-                          ? Icons.check
-                          : Icons.accessible_forward,
+                      getBarrierIcon(barrier.category),
                       color: Colors.white,
                       size: 26,
                     ),
@@ -103,10 +105,7 @@ class CampusMap extends StatelessWidget {
           }).toList(),
         ),
 
-        // =====================================
-        // MAP ATTRIBUTION
-        // =====================================
-
+        // Map attribution.
         const RichAttributionWidget(
           attributions: [
             TextSourceAttribution(
