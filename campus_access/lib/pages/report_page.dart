@@ -1,11 +1,12 @@
-// - Collects a new barrier's name, category, description, and tapped map location.
-// - Validates required information before adding the report to the shared store.
-// - Clears submitted text and location, then switches to the Map tab.
+
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../store.dart';
-import '../widgets/campus_map.dart';
+
+// Allows users to report accessibility barriers.
+// Reports are saved to Firebase Firestore through BarrierStore.
 
 class ReportPage extends StatefulWidget {
   const ReportPage({
@@ -22,38 +23,312 @@ class ReportPage extends StatefulWidget {
 }
 
 class _ReportPageState extends State<ReportPage> {
-  static const michiganBlue = Color(0xFF00274C);
-  // static const michiganMaize = Color(0xFFFFCB05);
+  final formKey = GlobalKey<FormState>();
 
-  final form = GlobalKey<FormState>();
-  final name = TextEditingController(), description = TextEditingController();
-  String category = categories.first;
-  LatLng? location;
-  String? locationError;
+  final nameController = TextEditingController();
+  final descriptionController = TextEditingController();
+
+  String selectedCategory = categories.first;
+  LatLng? selectedLocation;
+
+  bool isSubmitting = false;
+
+  // University of Michigan Central Campus.
+  static const LatLng campusCenter = LatLng(
+    42.2780,
+    -83.7382,
+  );
+
   @override
-  void dispose() { name.dispose(); description.dispose(); super.dispose(); }
-  String? requiredText(String? value) => value == null || value.trim().isEmpty ? 'Please fill in this field.' : null;
-  void submit() {
-    final valid = form.currentState!.validate();
-    setState(() => locationError = location == null ? 'Tap the map to choose a location.' : null);
-    if (!valid || location == null) return;
-    widget.store.add(Barrier(name.text.trim(), category, description.text.trim(), location!));
-    name.clear(); description.clear();
-    setState(() { location = null; });
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Demo report added for this session.')));
-    widget.onSubmitted();
+  void dispose() {
+    nameController.dispose();
+    descriptionController.dispose();
+    super.dispose();
   }
+
+  // =====================================
+  // SUBMIT REPORT TO FIREBASE
+  // =====================================
+
+  Future<void> submitReport() async {
+    if (isSubmitting) return;
+
+    if (!formKey.currentState!.validate()) {
+      return;
+    }
+
+    if (selectedLocation == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Please select a location on the map.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      isSubmitting = true;
+    });
+
+    try {
+      final barrier = Barrier(
+        nameController.text.trim(),
+        selectedCategory,
+        descriptionController.text.trim(),
+        selectedLocation!,
+      );
+
+      // Save the barrier in Firebase Firestore.
+      await widget.store.add(barrier);
+
+      if (!mounted) return;
+
+      // Reset the form after successful submission.
+      nameController.clear();
+      descriptionController.clear();
+
+      setState(() {
+        selectedCategory = categories.first;
+        selectedLocation = null;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Barrier reported successfully!',
+          ),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      // Return to the Map tab.
+      widget.onSubmitted();
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Unable to submit report: $error',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isSubmitting = false;
+        });
+      }
+    }
+  }
+
+  // =====================================
+  // REPORT PAGE UI
+  // =====================================
+
   @override
-  Widget build(BuildContext context) => Form(key: form, child: ListView(padding: const EdgeInsets.all(20), children: [
-    Text('New Barrier', style: Theme.of(context).textTheme.headlineSmall), const SizedBox(height: 20),
-    TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Name of barrier'), validator: requiredText), const SizedBox(height: 16),
-    DropdownButtonFormField<String>(initialValue: category, isExpanded: true, decoration: const InputDecoration(labelText: 'Category'), items: [for (final c in categories) DropdownMenuItem(value: c, child: Text(c))], onChanged: (v) => setState(() => category = v!)),
-    const SizedBox(height: 16), const Text('Location — tap the map to place a pin'),
-    SizedBox(height: 220, child: CampusMap(picked: location, onPick: (point) => setState(() { location = point; locationError = null; }))),
-    if (locationError != null) Text(locationError!, style: const TextStyle(color: Colors.red)),
-    if (location != null) Text('Selected: ${location!.latitude.toStringAsFixed(5)}, ${location!.longitude.toStringAsFixed(5)}'),
-    const SizedBox(height: 16), TextFormField(controller: description, maxLines: 4, decoration: const InputDecoration(labelText: 'Description'), validator: requiredText),
-    const SizedBox(height: 16), const Text('Photos: planned for a later version.'),
-    const SizedBox(height: 16), FilledButton(onPressed: submit, child: const Text('Submit report')),
-  ]));
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Report a Barrier'),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Form(
+          key: formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // PAGE TITLE
+              Text(
+                'Report an Accessibility Barrier',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+
+              const SizedBox(height: 8),
+
+              const Text(
+                'Help others navigate campus by '
+                'reporting accessibility barriers.',
+              ),
+
+              const SizedBox(height: 24),
+
+              // BARRIER NAME
+              TextFormField(
+                controller: nameController,
+                maxLength: 200,
+                enabled: !isSubmitting,
+                decoration: const InputDecoration(
+                  labelText: 'Barrier Name',
+                  hintText: 'Example: Broken Elevator',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Please enter a barrier name.';
+                  }
+                  return null;
+                },
+              ),
+
+              const SizedBox(height: 16),
+
+              // CATEGORY
+              DropdownButtonFormField<String>(
+                initialValue: selectedCategory,
+                decoration: const InputDecoration(
+                  labelText: 'Category',
+                  border: OutlineInputBorder(),
+                ),
+                items: categories.map((category) {
+                  return DropdownMenuItem<String>(
+                    value: category,
+                    child: Text(category),
+                  );
+                }).toList(),
+                onChanged: isSubmitting
+                    ? null
+                    : (value) {
+                        if (value != null) {
+                          setState(() {
+                            selectedCategory = value;
+                          });
+                        }
+                      },
+              ),
+
+              const SizedBox(height: 16),
+
+              // DESCRIPTION
+              TextFormField(
+                controller: descriptionController,
+                maxLines: 4,
+                maxLength: 2000,
+                enabled: !isSubmitting,
+                decoration: const InputDecoration(
+                  labelText: 'Description',
+                  hintText: 'Describe the accessibility issue.',
+                  border: OutlineInputBorder(),
+                  alignLabelWithHint: true,
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Please enter a description.';
+                  }
+                  return null;
+                },
+              ),
+
+              const SizedBox(height: 24),
+
+              // SELECT LOCATION
+              Text(
+                'Select Barrier Location',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+
+              const SizedBox(height: 8),
+
+              const Text(
+                'Tap the map to select where '
+                'the barrier is located.',
+              ),
+
+              const SizedBox(height: 12),
+
+              SizedBox(
+                height: 300,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: FlutterMap(
+                    options: MapOptions(
+                      initialCenter: campusCenter,
+                      initialZoom: 15,
+                      minZoom: 11,
+                      maxZoom: 19,
+                      onTap: (tapPosition, location) {
+                        if (isSubmitting) return;
+
+                        setState(() {
+                          selectedLocation = location;
+                        });
+                      },
+                    ),
+                    children: [
+                      // OPENSTREETMAP — NO MAPTILER KEY
+                      TileLayer(
+                        urlTemplate:
+                            'https://tile.openstreetmap.org/'
+                            '{z}/{x}/{y}.png',
+                        userAgentPackageName:
+                            'edu.umich.campus_access',
+                      ),
+
+                      // SELECTED LOCATION MARKER
+                      if (selectedLocation != null)
+                        MarkerLayer(
+                          markers: [
+                            Marker(
+                              point: selectedLocation!,
+                              width: 48,
+                              height: 48,
+                              child: const Icon(
+                                Icons.location_on,
+                                size: 42,
+                                color: Colors.red,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                      // MAP ATTRIBUTION
+                      const RichAttributionWidget(
+                        attributions: [
+                          TextSourceAttribution(
+                            'OpenStreetMap contributors',
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              Text(
+                selectedLocation == null
+                    ? 'No location selected.'
+                    : 'Selected location: '
+                      '${selectedLocation!.latitude.toStringAsFixed(5)}, '
+                      '${selectedLocation!.longitude.toStringAsFixed(5)}',
+              ),
+
+              const SizedBox(height: 24),
+
+              // SUBMIT BUTTON
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: isSubmitting ? null : submitReport,
+                  icon: const Icon(Icons.send),
+                  label: Text(
+                    isSubmitting
+                        ? 'Submitting...'
+                        : 'Submit Report',
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 24),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

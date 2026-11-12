@@ -28,15 +28,16 @@ Future<void> main() async {
 
     runApp(const CampusAccessApp());
   } catch (error) {
-    debugPrint('Startup error: $error');
-
     runApp(
       MaterialApp(
         home: Scaffold(
           body: Center(
             child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text('Unable to start Campus Access: $error'),
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Unable to start Campus Access:\n$error',
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
         ),
@@ -51,22 +52,14 @@ class CampusAccessApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      debugShowCheckedModeBanner: false,
       title: 'Campus Access',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-
-        // University of Michigan color palette
         colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.grey,
-          primary: const Color(0xff505050),
+          seedColor: const Color(0xFF006A71),
         ),
-        scaffoldBackgroundColor: const Color(0xfff5f5f7),
-        inputDecorationTheme: const InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(),
-        ),
+        scaffoldBackgroundColor: const Color(0xFFF5F5F7),
       ),
       home: const AppShell(),
     );
