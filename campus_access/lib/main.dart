@@ -1,5 +1,5 @@
-
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -19,6 +19,13 @@ Future<void> main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+
+    // Persist anonymous authentication across browser restarts, so the
+    // subscription userId continues to refer to the same user.
+    // Browser private mode or cleared site storage can still reset it.
+    if (kIsWeb) {
+      await FirebaseAuth.instance.setPersistence(Persistence.LOCAL);
+    }
 
     if (FirebaseAuth.instance.currentUser == null) {
       await FirebaseAuth.instance.signInAnonymously();
@@ -92,7 +99,6 @@ class _AppShellState extends State<AppShell> {
           index: selectedTab,
           children: [
             MapPage(store: store),
-
             ReportPage(
               store: store,
               onSubmitted: () {
@@ -101,14 +107,11 @@ class _AppShellState extends State<AppShell> {
                 });
               },
             ),
-
             const SubscribedBarriersPage(),
-
             const SettingsPage(),
           ],
         ),
       ),
-
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedTab,
         onDestinationSelected: (index) {

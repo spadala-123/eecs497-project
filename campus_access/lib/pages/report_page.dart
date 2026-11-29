@@ -1,7 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
 import '../store.dart';
 
@@ -27,9 +28,15 @@ class _ReportPageState extends State<ReportPage> {
 
   final nameController = TextEditingController();
   final descriptionController = TextEditingController();
+  final addressController = TextEditingController();
 
   String selectedCategory = categories.first;
   LatLng? selectedLocation;
+  String? selectedAddress;
+  bool isSearchingAddress = false;
+  String? addressError;
+  List<_AddressResult> addressMatches = [];
+  final mapController = MapController();
 
   bool isSubmitting = false;
 
@@ -43,7 +50,79 @@ class _ReportPageState extends State<ReportPage> {
   void dispose() {
     nameController.dispose();
     descriptionController.dispose();
+    addressController.dispose();
+    mapController.dispose();
     super.dispose();
+  }
+
+  // Explicit search only: no search-as-you-type/autocomplete.
+  // The public Nominatim endpoint is suitable only for very light use
+  // under its policy. Production use needs a properly provisioned service.
+  Future<void> searchAddress() async {
+    final typed = addressController.text.trim();
+    if (typed.isEmpty) {
+      setState(() => addressError = 'Enter a building name or street address.');
+      return;
+    }
+    if (isSearchingAddress || isSubmitting) return;
+    setState(() {
+      isSearchingAddress = true;
+      addressError = null;
+      addressMatches = [];
+    });
+
+    try {
+      final query = typed.toLowerCase().contains('ann arbor')
+          ? typed
+          : '$typed, Ann Arbor, Michigan';
+      final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+        'q': query,
+        'format': 'jsonv2',
+        'limit': '5',
+        'countrycodes': 'us',
+      });
+      final response = await http.get(uri);
+      if (response.statusCode != 200) {
+        throw Exception('Address search unavailable (${response.statusCode}).');
+      }
+      final data = jsonDecode(response.body) as List<dynamic>;
+      final found = <_AddressResult>[];
+      for (final item in data) {
+        final json = item as Map<String, dynamic>;
+        final lat = double.tryParse(json['lat'].toString());
+        final lon = double.tryParse(json['lon'].toString());
+        final label = json['display_name']?.toString();
+        if (lat != null && lon != null && label != null) {
+          found.add(_AddressResult(label, LatLng(lat, lon)));
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        addressMatches = found;
+        addressError = found.isEmpty
+            ? 'No matching address found. Try a different building or street address.'
+            : null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        addressError =
+            'Address lookup failed. Try again, or select a point on the map.';
+      });
+    } finally {
+      if (mounted) setState(() => isSearchingAddress = false);
+    }
+  }
+
+  void selectAddress(_AddressResult result) {
+    setState(() {
+      selectedLocation = result.coordinates;
+      selectedAddress = result.label;
+      addressController.text = result.label;
+      addressMatches = [];
+      addressError = null;
+    });
+    mapController.move(result.coordinates, 17);
   }
 
   // =====================================
@@ -61,7 +140,7 @@ class _ReportPageState extends State<ReportPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Please select a location on the map.',
+            'Choose an address result or select a location on the map.',
           ),
         ),
       );
@@ -88,10 +167,14 @@ class _ReportPageState extends State<ReportPage> {
       // Reset the form after successful submission.
       nameController.clear();
       descriptionController.clear();
+      addressController.clear();
 
       setState(() {
         selectedCategory = categories.first;
         selectedLocation = null;
+        selectedAddress = null;
+        addressMatches = [];
+        addressError = null;
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -234,17 +317,65 @@ class _ReportPageState extends State<ReportPage> {
               const SizedBox(height: 8),
 
               const Text(
-                'Tap the map to select where '
-                'the barrier is located.',
+                'Search for a campus building or street address, or tap the map.',
               ),
 
               const SizedBox(height: 12),
 
+              // Keyboard-accessible search alternative to the map.
+              TextField(
+                controller: addressController,
+                enabled: !isSubmitting && !isSearchingAddress,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => searchAddress(),
+                onChanged: (_) {
+                  if (selectedAddress != null) {
+                    setState(() => selectedAddress = null);
+                  }
+                },
+                decoration: const InputDecoration(
+                  labelText: 'Building name or street address',
+                  hintText: 'e.g., Angell Hall or 530 S State St',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed:
+                      isSubmitting || isSearchingAddress ? null : searchAddress,
+                  icon: isSearchingAddress
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.search),
+                  label: Text(
+                      isSearchingAddress ? 'Searching...' : 'Find Address'),
+                ),
+              ),
+              if (addressError != null) ...[
+                const SizedBox(height: 8),
+                Text(addressError!, style: const TextStyle(color: Colors.red)),
+              ],
+              if (addressMatches.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                const Text('Choose a matching location:'),
+                ...addressMatches.map((match) => ListTile(
+                      leading: const Icon(Icons.place_outlined),
+                      title: Text(match.label),
+                      onTap: () => selectAddress(match),
+                    )),
+              ],
+              const SizedBox(height: 12),
               SizedBox(
                 height: 300,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: FlutterMap(
+                    mapController: mapController,
                     options: MapOptions(
                       initialCenter: campusCenter,
                       initialZoom: 15,
@@ -255,17 +386,17 @@ class _ReportPageState extends State<ReportPage> {
 
                         setState(() {
                           selectedLocation = location;
+                          selectedAddress = null;
+                          addressMatches = [];
                         });
                       },
                     ),
                     children: [
                       // OPENSTREETMAP — NO MAPTILER KEY
                       TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/'
+                        urlTemplate: 'https://tile.openstreetmap.org/'
                             '{z}/{x}/{y}.png',
-                        userAgentPackageName:
-                            'edu.umich.campus_access',
+                        userAgentPackageName: 'edu.umich.campus_access',
                       ),
 
                       // SELECTED LOCATION MARKER
@@ -303,9 +434,9 @@ class _ReportPageState extends State<ReportPage> {
               Text(
                 selectedLocation == null
                     ? 'No location selected.'
-                    : 'Selected location: '
-                      '${selectedLocation!.latitude.toStringAsFixed(5)}, '
-                      '${selectedLocation!.longitude.toStringAsFixed(5)}',
+                    : selectedAddress != null
+                        ? 'Selected: $selectedAddress'
+                        : 'Location selected on map.',
               ),
 
               const SizedBox(height: 24),
@@ -317,9 +448,7 @@ class _ReportPageState extends State<ReportPage> {
                   onPressed: isSubmitting ? null : submitReport,
                   icon: const Icon(Icons.send),
                   label: Text(
-                    isSubmitting
-                        ? 'Submitting...'
-                        : 'Submit Report',
+                    isSubmitting ? 'Submitting...' : 'Submit Report',
                   ),
                 ),
               ),
@@ -331,4 +460,10 @@ class _ReportPageState extends State<ReportPage> {
       ),
     );
   }
+}
+
+class _AddressResult {
+  const _AddressResult(this.label, this.coordinates);
+  final String label;
+  final LatLng coordinates;
 }
