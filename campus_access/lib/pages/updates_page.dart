@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -22,26 +21,32 @@ class _UpdatesPageState extends State<UpdatesPage> {
     return null;
   }
 
-  Future<void> markRead(List<String> subscriptionIds) async {
+  Future<void> markRead(
+    List<String> subscriptionIds, {
+    Set<String> resolvedSubscriptionIds = const {},
+  }) async {
     if (saving || subscriptionIds.isEmpty) return;
 
     setState(() => saving = true);
 
     try {
       // Keep writes in batches of at most 400 documents.
-      for (var start = 0;
-          start < subscriptionIds.length;
-          start += 400) {
+      for (var start = 0; start < subscriptionIds.length; start += 400) {
         final batch = db.batch();
 
-        for (final id in subscriptionIds
-            .skip(start)
-            .take(400)) {
+        for (final id in subscriptionIds.skip(start).take(400)) {
+          final updates = <String, dynamic>{
+            'lastSeenAt': FieldValue.serverTimestamp(),
+          };
+
+          // Automatically unsubscribe when the barrier is resolved.
+          if (resolvedSubscriptionIds.contains(id)) {
+            updates['isActive'] = false;
+          }
+
           batch.update(
             db.collection('barrier_subscriptions').doc(id),
-            {
-              'lastSeenAt': FieldValue.serverTimestamp(),
-            },
+            updates,
           );
         }
 
@@ -51,7 +56,9 @@ class _UpdatesPageState extends State<UpdatesPage> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Updates marked as read.')),
+        const SnackBar(
+          content: Text('Updates marked as read.'),
+        ),
       );
     } catch (error) {
       if (!mounted) return;
@@ -131,8 +138,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
                 );
               }
 
-              return StreamBuilder<
-                  QuerySnapshot<Map<String, dynamic>>>(
+              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: db.collection('barriers').snapshots(),
                 builder: (context, barriersSnapshot) {
                   if (barriersSnapshot.hasError) {
@@ -158,6 +164,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
 
                   var unreadCount = 0;
                   final unreadSubscriptionIds = <String>[];
+                  final resolvedSubscriptionIds = <String>{};
                   final cards = <Widget>[];
 
                   for (final subscription in subscriptions) {
@@ -169,19 +176,14 @@ class _UpdatesPageState extends State<UpdatesPage> {
                     final barrier = barriers[id];
 
                     final name =
-                        barrier?['building'] as String? ??
-                        'Unknown barrier';
-                    final category =
-                        barrier?['type'] as String? ?? 'Other';
-                    final status =
-                        barrier?['status'] as String? ?? 'Unknown';
+                        barrier?['building'] as String? ?? 'Unknown barrier';
+                    final category = barrier?['type'] as String? ?? 'Other';
+                    final status = barrier?['status'] as String? ?? 'Unknown';
 
-                    final subscribedAt =
-                        asDate(subscriptionData['createdAt']);
+                    final subscribedAt = asDate(subscriptionData['createdAt']);
 
                     final lastSeenAt =
-                        asDate(subscriptionData['lastSeenAt']) ??
-                        subscribedAt;
+                        asDate(subscriptionData['lastSeenAt']) ?? subscribedAt;
 
                     final matching = allUpdates.where((doc) {
                       final data = doc.data();
@@ -205,18 +207,20 @@ class _UpdatesPageState extends State<UpdatesPage> {
                     });
 
                     final unread = matching.where((doc) {
-                      final eventDate =
-                          asDate(doc.data()['updatedAt']);
+                      final eventDate = asDate(doc.data()['updatedAt']);
 
                       return eventDate != null &&
-                          (lastSeenAt == null ||
-                              eventDate.isAfter(lastSeenAt));
+                          (lastSeenAt == null || eventDate.isAfter(lastSeenAt));
                     }).toList();
 
                     unreadCount += unread.length;
 
                     if (unread.isNotEmpty) {
                       unreadSubscriptionIds.add(subscription.id);
+
+                      if (status == 'resolved') {
+                        resolvedSubscriptionIds.add(subscription.id);
+                      }
                     }
 
                     cards.add(
@@ -225,8 +229,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
                         child: Padding(
                           padding: const EdgeInsets.all(16),
                           child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
                                 children: [
@@ -234,7 +237,8 @@ class _UpdatesPageState extends State<UpdatesPage> {
                                     child: Text(
                                       name,
                                       style: Theme.of(context)
-                                          .textTheme.titleMedium,
+                                          .textTheme
+                                          .titleMedium,
                                     ),
                                   ),
                                   if (unread.isNotEmpty)
@@ -245,22 +249,16 @@ class _UpdatesPageState extends State<UpdatesPage> {
                                     ),
                                 ],
                               ),
-
                               Text('$category • $status'),
-
                               const SizedBox(height: 12),
-
                               if (matching.isEmpty)
                                 const Text(
                                   'No updates since subscribing.',
                                 ),
-
-                              if (matching.isNotEmpty &&
-                                  unread.isEmpty)
+                              if (matching.isNotEmpty && unread.isEmpty)
                                 const Text(
                                   'All updates have been read.',
                                 ),
-
                               for (final update in matching.take(10))
                                 Padding(
                                   padding: const EdgeInsets.only(
@@ -293,11 +291,12 @@ class _UpdatesPageState extends State<UpdatesPage> {
                                             const SizedBox(height: 4),
                                             Text(
                                               asDate(
-                                                update.data()['updatedAt'],
-                                              )?.toLocal().toString() ??
+                                                    update.data()['updatedAt'],
+                                                  )?.toLocal().toString() ??
                                                   '',
                                               style: Theme.of(context)
-                                                  .textTheme.bodySmall,
+                                                  .textTheme
+                                                  .bodySmall,
                                             ),
                                           ],
                                         ),
@@ -305,7 +304,6 @@ class _UpdatesPageState extends State<UpdatesPage> {
                                     ],
                                   ),
                                 ),
-
                               if (unread.isNotEmpty)
                                 Align(
                                   alignment: Alignment.centerRight,
@@ -314,6 +312,10 @@ class _UpdatesPageState extends State<UpdatesPage> {
                                         ? null
                                         : () => markRead(
                                               [subscription.id],
+                                              resolvedSubscriptionIds: {
+                                                if (status == 'resolved')
+                                                  subscription.id,
+                                              },
                                             ),
                                     icon: const Icon(Icons.done_all),
                                     label: const Text('Mark as read'),
@@ -331,15 +333,13 @@ class _UpdatesPageState extends State<UpdatesPage> {
                     children: [
                       Text(
                         '$unreadCount new updates',
-                        style: Theme.of(context)
-                            .textTheme.headlineSmall,
+                        style: Theme.of(context).textTheme.headlineSmall,
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'Following ${subscriptions.length} barriers',
                       ),
                       const SizedBox(height: 12),
-
                       if (unreadSubscriptionIds.isNotEmpty)
                         Align(
                           alignment: Alignment.centerRight,
@@ -348,16 +348,15 @@ class _UpdatesPageState extends State<UpdatesPage> {
                                 ? null
                                 : () => markRead(
                                       unreadSubscriptionIds,
+                                      resolvedSubscriptionIds:
+                                          resolvedSubscriptionIds,
                                     ),
                             icon: const Icon(Icons.done_all),
                             label: Text(
-                              saving
-                                  ? 'Saving...'
-                                  : 'Mark all as read',
+                              saving ? 'Saving...' : 'Mark all as read',
                             ),
                           ),
                         ),
-
                       const SizedBox(height: 12),
                       ...cards,
                     ],
