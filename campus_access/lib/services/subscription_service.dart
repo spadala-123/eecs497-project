@@ -56,8 +56,14 @@ class SubscriptionService {
     final existing = await ref.get();
 
     if (existing.exists) {
+      if (existing.data()?['isActive'] == true) return;
+
       await ref.update({
         'isActive': true,
+        // Start a new follow period so updates posted while unfollowed
+        // are excluded from My Updates.
+        'createdAt': FieldValue.serverTimestamp(),
+        'lastSeenAt': FieldValue.serverTimestamp(),
       });
     } else {
       await ref.set({

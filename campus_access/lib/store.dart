@@ -120,23 +120,11 @@ class BarrierStore extends ChangeNotifier {
     _barrierSubscription =
         _db.collection('barriers').snapshots().listen(
       (snapshot) {
-        final existing = {
-          for (final barrier in barriers)
-            if (barrier.id != null) barrier.id!: barrier,
-        };
-
         final loaded = <Barrier>[];
 
         for (final doc in snapshot.docs) {
-          final fresh = Barrier.fromFirestore(doc);
-          final previous = existing[doc.id];
-
-          if (previous == null) {
-            loaded.add(fresh);
-          } else {
-            previous.resolved = fresh.resolved;
-            loaded.add(previous);
-          }
+          // Recreate the model so edits to every barrier field reach listeners.
+          loaded.add(Barrier.fromFirestore(doc));
         }
 
         loaded.sort(
@@ -282,6 +270,18 @@ class BarrierStore extends ChangeNotifier {
     }
 
     try {
+      // Read from the server before accepting a new report. A cached profile
+      // could miss a restriction applied by a moderator on another device.
+      final profile = await _db.collection('users').doc(user.uid).get(
+            const GetOptions(source: Source.server),
+          );
+      if (!profile.exists) {
+        throw StateError('Your user profile could not be found.');
+      }
+      if (profile.data()?['isRestricted'] == true) {
+        throw StateError('Reporting is disabled for this account.');
+      }
+
       final document = await _db
           .collection('barriers')
           .add(barrier.toFirestore(user.uid));

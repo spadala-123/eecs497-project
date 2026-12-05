@@ -192,7 +192,9 @@ class _UpdatesPageState extends State<UpdatesPage> {
                       final eventDate = asDate(data['updatedAt']);
                       if (eventDate == null) return false;
 
-                      return subscribedAt == null ||
+                      // A pending server timestamp has no value yet. Wait
+                      // rather than showing updates from an earlier follow.
+                      return subscribedAt != null &&
                           eventDate.isAfter(subscribedAt);
                     }).toList();
 
