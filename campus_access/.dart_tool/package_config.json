@@ -149,7 +149,7 @@
       "name": "flutter",
       "rootUri": "file:///home/codespace/flutter/packages/flutter",
       "packageUri": "lib/",
-      "languageVersion": "3.11"
+      "languageVersion": "3.13"
     },
     {
       "name": "flutter_map",
@@ -161,13 +161,13 @@
       "name": "flutter_test",
       "rootUri": "file:///home/codespace/flutter/packages/flutter_test",
       "packageUri": "lib/",
-      "languageVersion": "3.11"
+      "languageVersion": "3.13"
     },
     {
       "name": "flutter_web_plugins",
       "rootUri": "file:///home/codespace/flutter/packages/flutter_web_plugins",
       "packageUri": "lib/",
-      "languageVersion": "3.11"
+      "languageVersion": "3.13"
     },
     {
       "name": "hooks",
@@ -234,6 +234,12 @@
       "rootUri": "file:///home/codespace/.pub-cache/hosted/pub.dev/leak_tracker_testing-3.0.2",
       "packageUri": "lib/",
       "languageVersion": "3.2"
+    },
+    {
+      "name": "listen",
+      "rootUri": "file:///home/codespace/.pub-cache/hosted/pub.dev/listen-1.0.1",
+      "packageUri": "lib/",
+      "languageVersion": "3.10"
     },
     {
       "name": "logging",
@@ -365,7 +371,7 @@
       "name": "sky_engine",
       "rootUri": "file:///home/codespace/flutter/bin/cache/pkg/sky_engine",
       "packageUri": "lib/",
-      "languageVersion": "3.11"
+      "languageVersion": "3.13"
     },
     {
       "name": "source_span",
@@ -399,9 +405,9 @@
     },
     {
       "name": "test_api",
-      "rootUri": "file:///home/codespace/.pub-cache/hosted/pub.dev/test_api-0.7.12",
+      "rootUri": "file:///home/codespace/.pub-cache/hosted/pub.dev/test_api-0.7.14",
       "packageUri": "lib/",
-      "languageVersion": "3.10"
+      "languageVersion": "3.11"
     },
     {
       "name": "typed_data",
@@ -513,8 +519,8 @@
     }
   ],
   "generator": "pub",
-  "generatorVersion": "3.13.7",
+  "generatorVersion": "3.14.2",
   "flutterRoot": "file:///home/codespace/flutter",
-  "flutterVersion": "3.47.8",
+  "flutterVersion": "3.50.2",
   "pubCache": "file:///home/codespace/.pub-cache"
 }

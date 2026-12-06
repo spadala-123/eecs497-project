@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -9,12 +8,10 @@ class SubscribedBarriersPage extends StatefulWidget {
   const SubscribedBarriersPage({super.key});
 
   @override
-  State<SubscribedBarriersPage> createState() =>
-      _SubscribedBarriersPageState();
+  State<SubscribedBarriersPage> createState() => _SubscribedBarriersPageState();
 }
 
-class _SubscribedBarriersPageState
-    extends State<SubscribedBarriersPage> {
+class _SubscribedBarriersPageState extends State<SubscribedBarriersPage> {
   final SubscriptionService service = SubscriptionService();
 
   late final Stream<List<String>> subscriptionsStream;
@@ -25,11 +22,11 @@ class _SubscribedBarriersPageState
     subscriptionsStream = service.getMySubscriptions();
   }
 
-  void openUpdates() {
+  void openUpdates({String? barrierId}) {
     Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => const UpdatesPage(),
+        builder: (_) => UpdatesPage(barrierId: barrierId),
       ),
     );
   }
@@ -41,17 +38,13 @@ class _SubscribedBarriersPageState
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Barrier unfollowed.'),
-        ),
+        const SnackBar(content: Text('Barrier unfollowed.')),
       );
     } catch (error) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Unable to unfollow: $error'),
-        ),
+        SnackBar(content: Text('Unable to unfollow: $error')),
       );
     }
   }
@@ -63,9 +56,9 @@ class _SubscribedBarriersPageState
         title: const Text('Subscribed Barriers'),
         actions: [
           IconButton(
-            tooltip: 'My Updates',
+            tooltip: 'View Barrier Updates',
             icon: const Icon(Icons.notifications_outlined),
-            onPressed: openUpdates,
+            onPressed: () => openUpdates(),
           ),
         ],
       ),
@@ -74,16 +67,12 @@ class _SubscribedBarriersPageState
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(
-              child: Text(
-                'Error loading subscriptions: ${snapshot.error}',
-              ),
+              child: Text('Error loading subscriptions: ${snapshot.error}'),
             );
           }
 
           if (!snapshot.hasData) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
+            return const Center(child: CircularProgressIndicator());
           }
 
           final barrierIds = snapshot.data!;
@@ -92,20 +81,16 @@ class _SubscribedBarriersPageState
             padding: const EdgeInsets.all(16),
             children: [
               FilledButton.icon(
-                onPressed: openUpdates,
+                onPressed: () => openUpdates(),
                 icon: const Icon(Icons.notifications_outlined),
-                label: const Text('View My Updates'),
+                label: const Text('View All Updates'),
               ),
-
               const SizedBox(height: 20),
-
               Text(
                 'Following ${barrierIds.length} barriers',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-
               const SizedBox(height: 12),
-
               if (barrierIds.isEmpty)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 32),
@@ -116,10 +101,8 @@ class _SubscribedBarriersPageState
                     textAlign: TextAlign.center,
                   ),
                 ),
-
               for (final barrierId in barrierIds)
-                StreamBuilder<
-                    DocumentSnapshot<Map<String, dynamic>>>(
+                StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
                   key: ValueKey(barrierId),
                   stream: FirebaseFirestore.instance
                       .collection('barriers')
@@ -130,18 +113,14 @@ class _SubscribedBarriersPageState
                       return Card(
                         child: ListTile(
                           title: const Text('Error loading barrier'),
-                          subtitle: Text(
-                            '${barrierSnapshot.error}',
-                          ),
+                          subtitle: Text('${barrierSnapshot.error}'),
                         ),
                       );
                     }
 
                     if (!barrierSnapshot.hasData) {
                       return const Card(
-                        child: ListTile(
-                          title: Text('Loading...'),
-                        ),
+                        child: ListTile(title: Text('Loading...')),
                       );
                     }
 
@@ -161,13 +140,8 @@ class _SubscribedBarriersPageState
 
                     final name =
                         data['building'] as String? ?? 'Unnamed barrier';
-
-                    final category =
-                        data['type'] as String? ?? 'Other';
-
-                    final status =
-                        data['status'] as String? ?? 'Unknown';
-
+                    final category = data['type'] as String? ?? 'Other';
+                    final status = data['status'] as String? ?? 'Unknown';
                     final resolved = status == 'resolved';
 
                     return Card(
@@ -175,44 +149,43 @@ class _SubscribedBarriersPageState
                       child: Padding(
                         padding: const EdgeInsets.all(8),
                         child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             ListTile(
                               leading: Icon(
                                 resolved
                                     ? Icons.check_circle_outline
                                     : Icons.bookmark,
-                                color: resolved
-                                    ? Colors.green
-                                    : Colors.blueGrey,
+                                color:
+                                    resolved ? Colors.green : Colors.blueGrey,
                               ),
                               title: Text(name),
                               subtitle: Text(
-                                '$category • '
-                                '${resolved ? "Resolved" : "Active"}',
+                                '$category • ${resolved ? "Resolved" : "Active"}',
                               ),
                             ),
-
-                            Row(
-                              mainAxisAlignment:
-                                  MainAxisAlignment.end,
-                              children: [
-                                TextButton.icon(
-                                  onPressed: openUpdates,
-                                  icon: const Icon(
-                                    Icons.notifications_outlined,
+                            Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: Wrap(
+                                alignment: WrapAlignment.end,
+                                children: [
+                                  TextButton.icon(
+                                    onPressed: () =>
+                                        openUpdates(barrierId: barrierId),
+                                    icon: const Icon(
+                                      Icons.notifications_outlined,
+                                    ),
+                                    label: const Text('View Barrier Updates'),
                                   ),
-                                  label: const Text('Updates'),
-                                ),
-                                TextButton.icon(
-                                  onPressed: () => unfollow(barrierId),
-                                  icon: const Icon(
-                                    Icons.bookmark_remove_outlined,
+                                  TextButton.icon(
+                                    onPressed: () => unfollow(barrierId),
+                                    icon: const Icon(
+                                      Icons.bookmark_remove_outlined,
+                                    ),
+                                    label: const Text('Unfollow'),
                                   ),
-                                  label: const Text('Unfollow'),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ],
                         ),

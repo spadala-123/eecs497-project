@@ -46,7 +46,10 @@ class _FilterPageState extends State<FilterPage> {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () {
-                widget.store.filter(selected);
+                final categoriesToApply =
+                    selected.isEmpty ? <String>{...categories} : selected;
+
+                widget.store.filter(categoriesToApply);
                 Navigator.pop(context);
               },
               child: const Text('Apply filters'),
